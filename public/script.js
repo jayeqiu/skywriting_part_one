@@ -1141,7 +1141,8 @@ function updateShapeRetreat() {
     const now = millis();
     const elapsedMs = Math.min(Math.max(now - lastShapeRetreatUpdateMs, 0), MAX_FADE_FRAME_MS);
     lastShapeRetreatUpdateMs = now;
-    let shape_return_speed = map(length(path), 0, MAX_VERTICES, 8, 32);
+    // let shape_return_speed = map(length(path), 0, MAX_VERTICES, 8, 32); // 报错length is not defined
+    let shape_return_speed = map(path.length, 0, MAX_VERTICES, 8, 32);
     const travelDistance = shape_return_speed * elapsedMs / 1000;
 
     for (const { vertex, target } of retreatAnchors) {
