@@ -19,6 +19,7 @@ const HAND_CONFIRMATION_FRAMES = 3;
 const SHAPE_FADE_DURATION_MS = 800;
 const MAX_FADE_FRAME_MS = 30;
 // const PUSH_RADIUS = 46;
+const VIDEO_OPACITY = 0.1;
 
 let video, handPose, hands = [];
 let handDetectionTracks = [];
@@ -564,7 +565,7 @@ function drawVideoCover(dx, dy, dw, dh){
     if (!camReady) return;
     
     push();
-    tint(255, 55);
+    tint(255, VIDEO_OPACITY * 255);
     translate(width, 0); scale(-1,1);
     image(video, dx, dy, dw, dh, sx, sy, sw, sh);
     pop();
