@@ -16,8 +16,6 @@ const SHARED_SHAPES_TABLE = 'shared_shapes';
 const MIN_HAND_SIZE = 80;
 const MIN_HAND_CONFIDENCE = 0.8;
 const HAND_CONFIRMATION_FRAMES = 3;
-const INSTRUCTION_IDLE_DELAY_MS = 20 * 60 * 1000;
-const SHAPE_APPEAR_DELAY_MS = 600;
 const SHAPE_FADE_DURATION_MS = 800;
 const MAX_FADE_FRAME_MS = 30;
 // const PUSH_RADIUS = 46;
@@ -28,14 +26,9 @@ let confirmedHandDetections = new Set();
 let path = [], holes = [];
 let initialShapeOffsets;
 let initialShapeAnchors = [];
-let instructionImage;
 let shapeInitialized = false;
 let showShape = false;
 let shapeOpacity = 0;
-let showInstruction = true;
-let instructionOpacity = 1;
-let pendingShapeActivation = false;
-let instructionHiddenAtMs = null;
 let lastFadeUpdateMs = 0;
 let noEligibleHandSinceMs = null;
 let shapeRetreatStartedAtMs = null;
@@ -59,7 +52,6 @@ let shape_return_speed = 15;
 
 function preload() {
     handPose = ml5.handPose( {maxHands: 2, flipHorizontal: true});
-    instructionImage = loadImage('svg/instruction.svg');
 }
 
 function setup() {
@@ -101,6 +93,11 @@ function setup() {
         
     } catch (error) {
         camError = true;
+    }
+    if (video) {
+        buildPath();
+        shapeInitialized = true;
+        showShape = true;
     }
     // const downloadButton = document.getElementById('download-svg');
     // downloadButton.disabled = true;
@@ -457,19 +454,6 @@ function drawHandSizes() {
     pop();
 }
 
-function drawInstructionImage() {
-    const scale = Math.min(width / instructionImage.width, height / instructionImage.height);
-    const imageWidth = instructionImage.width * scale;
-    const imageHeight = instructionImage.height * scale;
-    image(
-        instructionImage,
-        (width - imageWidth) / 2,
-        (height - imageHeight) / 2,
-        imageWidth,
-        imageHeight
-    );
-}
-
 function cancelShapeRetreat() {
     shapeRetreatStartedAtMs = null;
     nextRetreatVertexRemovalAtMs = null;
@@ -515,71 +499,14 @@ function updateShapeVisibility() {
     if (hasEligibleHand) {
         noEligibleHandSinceMs = null;
         cancelShapeRetreat();
-        showInstruction = false;
-        if (!shapeInitialized) pendingShapeActivation = true;
-    }
-
-    if (!shapeInitialized && pendingShapeActivation) {
-        showInstruction = false;
-        if (!hasEligibleHand && noEligibleHandSinceMs === null) {
-            noEligibleHandSinceMs = millis();
-        }
-        if (instructionOpacity === 0) {
-            if (instructionHiddenAtMs === null) instructionHiddenAtMs = millis();
-            if (millis() - instructionHiddenAtMs >= SHAPE_APPEAR_DELAY_MS) {
-                buildPath();
-                holes = [];
-                shapeInitialized = true;
-                pendingShapeActivation = false;
-                instructionHiddenAtMs = null;
-                dragging = false;
-                draggingVertexIndices = [];
-                draggingHandIndex = -1;
-                poking = false;
-                pokingHandIndex = -1;
-                pokeCompleted = false;
-                showShape = true;
-                // downloadButton.disabled = false;
-            }
-        } else {
-            instructionHiddenAtMs = null;
-        }
-        return;
-    }
-
-    if (hasEligibleHand) {
-        pendingShapeActivation = false;
-        instructionHiddenAtMs = null;
         showShape = true;
         // downloadButton.disabled = false;
-        return;
-    }
-
-    if (!shapeInitialized) {
-        if (noEligibleHandSinceMs === null) {
-            showInstruction = true;
-            return;
-        }
-        if (millis() - noEligibleHandSinceMs >= INSTRUCTION_IDLE_DELAY_MS) {
-            noEligibleHandSinceMs = null;
-            showInstruction = true;
-        }
-        return;
-    }
-    if (!showShape) {
-        showInstruction = true;
         return;
     }
 
     if (noEligibleHandSinceMs === null) noEligibleHandSinceMs = millis();
     if (millis() - noEligibleHandSinceMs >= SHAPE_RETURN_IDLE_DELAY_MS) {
         startShapeRetreat();
-    }
-    if (millis() - noEligibleHandSinceMs >= INSTRUCTION_IDLE_DELAY_MS) {
-        resetShapeToInitial();
-        showShape = false;
-        showInstruction = true;
-        // downloadButton.disabled = true;
     }
 }
 
@@ -588,12 +515,6 @@ function updateShapeOpacity() {
     const elapsed = Math.min(Math.max(now - lastFadeUpdateMs, 0), MAX_FADE_FRAME_MS);
     lastFadeUpdateMs = now;
     const fadeStep = elapsed / SHAPE_FADE_DURATION_MS;
-
-    if (showInstruction) {
-        instructionOpacity = Math.min(1, instructionOpacity + fadeStep);
-    } else {
-        instructionOpacity = Math.max(0, instructionOpacity - fadeStep);
-    }
 
     if (showShape) {
         shapeOpacity = Math.min(1, shapeOpacity + fadeStep);
@@ -1733,12 +1654,6 @@ function draw() {
         }
     }
 
-    if (instructionOpacity > 0) {
-        drawingContext.save();
-        drawingContext.globalAlpha = instructionOpacity;
-        drawInstructionImage();
-        drawingContext.restore();
-    }
     if (shapeInitialized && shapeOpacity > 0) {
         drawingContext.save();
         drawingContext.globalAlpha = shapeOpacity;
